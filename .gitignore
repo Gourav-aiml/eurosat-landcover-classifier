@@ -1,0 +1,18 @@
+# Dataset (downloaded locally, not committed to Git)
+data/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Saved model weights
+*.pt
+*.pth
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Jupyter Notebook checkpoints
+.ipynb_checkpoints/
