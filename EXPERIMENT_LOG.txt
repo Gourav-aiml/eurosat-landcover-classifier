@@ -1,0 +1,207 @@
+================================================================================
+EUROSAT LAND-COVER CLASSIFIER — FACTUAL EXPERIMENT LOG
+================================================================================
+Project Root: D:\Projects\eurosat-landcover-classifier
+Rule: Append-only factual record. All dates, commit hashes, commands, settings,
+and numbers are verified from repository files, git log, and file timestamps.
+
+--------------------------------------------------------------------------------
+SECTION 1: HISTORY SO FAR (STEPS 1 TO 4)
+--------------------------------------------------------------------------------
+
+[Step 1] Project Setup, GPU Verification, and Dataset Exploration
+- Date/Time:   2026-12-05 14:22:06 +0530 (git commit date)
+               Files modified: 2026-12-05 13:24 to 13:41
+- Commit Hash: 98376fa305bcb4c85d1afd09d7abed94343 ("Set up project and load EuroSAT dataset")
+- What was done:
+  Initialized Git repository, created clean folder structure (src/, notebooks/,
+  results/, data/), configured .gitignore (ignoring data/, __pycache__/, *.pt,
+  *.pth, .venv/), set up Python virtual environment (.venv) with PyTorch CUDA
+  12.1, added seed helper and GPU verification script, and downloaded the
+  EuroSAT (RGB) dataset via torchvision to save 20 sample images and class counts.
+- Files created:
+  .gitignore, README.md, requirements.txt, src/__init__.py, src/seed.py,
+  src/check_gpu.py, src/explore_data.py, results/sample_images.png,
+  results/class_counts.csv, results/class_counts.md
+- Exact commands:
+  python src/check_gpu.py
+  python src/explore_data.py
+- Settings:
+  - Seed: 42 (src/explore_data.py)
+  - Packages pinned in requirements.txt: torch==2.5.1+cu121, torchvision==0.20.1+cu121
+  - Split / Model / Epochs / Batch Size / Learning Rate: not applicable
+- Results:
+  - GPU check console output: not recorded in a saved file
+  - Dataset totals (from results/class_counts.csv and results/class_counts.md):
+    27,000 images across 10 classes:
+    AnnualCrop (3000, 11.11%), Forest (3000, 11.11%),
+    HerbaceousVegetation (3000, 11.11%), Highway (2500, 9.26%),
+    Industrial (2500, 9.26%), Pasture (2000, 7.41%),
+    PermanentCrop (2500, 9.26%), Residential (3000, 11.11%),
+    River (2500, 9.26%), SeaLake (3000, 11.11%)
+  - Sample grid saved to results/sample_images.png
+
+[Step 2] Stratified 70 / 15 / 15 Train / Validation / Test Split
+- Date/Time:   2026-12-05 15:49:46 +0530 (git commit date)
+               Outputs modified: 2026-12-05 15:40:48
+- Commit Hash: b18d2f173625342d0e729bb5d9df84abc7f6bb7a ("Add stratified train/val/test split")
+- What was done:
+  Created a reproducible two-stage stratified 70 / 15 / 15 split of all 27,000
+  EuroSAT images using sklearn.model_selection.train_test_split and saved the
+  exact index lists and per-class split counts.
+- Files created:
+  src/make_split.py, results/split_indices.json, results/split_summary.md
+- Exact command:
+  python src/make_split.py
+- Settings:
+  - Seed: 42
+  - Split: 70% train / 15% val / 15% test (stratified by class)
+  - Model / Epochs / Batch Size / Learning Rate: not applicable
+- Results (from results/split_summary.md and results/split_indices.json):
+  - Total: 27,000 -> Train: 18,900 | Val: 4,050 | Test: 4,050
+  - Class proportions preserved across all splits (e.g., 3000-image classes:
+    2100/450/450; 2500-image classes: 1750/375/375; Pasture 2000: 1400/300/300)
+
+[Step 3] Classical Baseline: Random Forest on Raw Pixels
+- Date/Time:   2026-12-05 16:27:48 +0530 (git commit date for baseline)
+               2026-12-05 16:33:55 +0530 (git commit date for README update)
+               Outputs modified: 2026-12-05 16:24:53 - 16:24:54
+- Commit Hash: 9b330109c1bc80e7b413f942990e34153d5c ("Add Random Forest baseline (val acc 67.85%)")
+               ad01a50f25b0e3ba90c9502fc8e2ce1f241a8fd3 ("Update README with project goals and baseline results")
+- What was done:
+  Trained a scikit-learn RandomForestClassifier on flattened 32x32 RGB pixels
+  using train and validation splits only (test split untouched), and saved
+  accuracy, per-class precision/recall, and a confusion matrix plot. README.md
+  was updated in the follow-up commit.
+- Files created / modified:
+  Created: src/baseline_rf.py, results/baseline_rf.md, results/baseline_rf_confusion.png
+  Modified: README.md
+- Exact command:
+  python src/baseline_rf.py
+- Settings:
+  - Seed: 42
+  - Split: train (18,900) / val (4,050) from results/split_indices.json (test unused)
+  - Model: RandomForestClassifier(n_estimators=200, random_state=42, n_jobs=-1)
+  - Features: 32x32 RGB resized and flattened (3,072 features, scaled by /255.0)
+  - Epochs / Batch Size / Learning Rate: not applicable
+- Results (from results/baseline_rf.md and results/baseline_rf_confusion.png):
+  - Train Accuracy: 1.0000 (100.00%)
+  - Validation Accuracy: 0.6785 (67.85%)
+  - Macro Average Precision: 0.6712 | Macro Average Recall: 0.6741
+  - Highest val recall: SeaLake (0.8978), Forest (0.8933), Industrial (0.8693)
+  - Lowest val recall: Highway (0.3173), PermanentCrop (0.4133)
+
+[Step 4] Fine-Tune Pretrained ResNet18 (No Augmentation)
+- Date/Time:   2026-12-05 21:11:55 +0530 (git commit date)
+               Model modified: 2026-12-05 20:43:49
+               Log & curves modified: 2026-12-05 20:44:32 - 20:44:35
+- Commit Hash: 808bfb73b2414f1ec51d1dee40a438b97a7a2a67 ("Add ResNet18 fine-tuning (val acc 95.48%)")
+- What was done:
+  Fine-tuned an ImageNet-pretrained ResNet18 (replacing the final fc layer
+  with nn.Linear(512, 10)) on 64x64 RGB images normalized with ImageNet mean/std
+  and no data augmentation, using train and validation splits only.
+- Files created:
+  src/train_resnet18.py, models/resnet18_best.pt (git-ignored),
+  results/resnet18_log.csv, results/resnet18_curves.png
+- Exact command:
+  python src/train_resnet18.py
+- Settings:
+  - Seed: 42
+  - Split: train (18,900) / val (4,050) from results/split_indices.json (test unused)
+  - Model: torchvision.models.resnet18(weights=ResNet18_Weights.DEFAULT), 10-class fc head
+  - Input: 64x64 RGB, ToTensor + ImageNet Normalize (no augmentation)
+  - Epochs: 10
+  - Batch Size: 64
+  - Optimizer: AdamW
+  - Learning Rate: 1e-3 (0.001)
+  - Loss: CrossEntropyLoss
+- Results (from results/resnet18_log.csv and results/resnet18_curves.png):
+  - Best Validation Accuracy: 95.48% (0.954815) at Epoch 9
+    (Epoch 9 Train Loss: 0.077720, Train Acc: 97.31%, Val Loss: 0.158541)
+  - Final Epoch 10: Train Loss: 0.068231, Train Acc: 97.78%,
+    Val Loss: 0.247612, Val Acc: 92.99%
+  - Best checkpoint saved to models/resnet18_best.pt (Epoch 9 weights)
+
+
+--------------------------------------------------------------------------------
+SECTION 2: FILE INVENTORY
+--------------------------------------------------------------------------------
+(Excludes .venv/, data/, .git/, and Python __pycache__/ bytecode files.)
+
+Path                              | Step   | Description
+----------------------------------|--------|---------------------------------------------------------------------
+.gitignore                        | Step 1 | Excludes data/, __pycache__/, *.pt/*.pth, and virtual environments.
+EXPERIMENT_LOG.txt                | Step 5 | Append-only factual log of steps, settings, results, and files.
+README.md                         | Step 1 | Project overview, setup steps, and run commands (updated Step 3).
+requirements.txt                  | Step 1 | Pinned CUDA 12.1 PyTorch/torchvision and ML/plotting dependencies.
+models/resnet18_best.pt           | Step 4 | Saved Epoch 9 ResNet18 state_dict (best val acc 95.48%; git-ignored).
+results/baseline_rf.md            | Step 3 | Random Forest train/val accuracy and per-class precision/recall table.
+results/baseline_rf_confusion.png | Step 3 | Random Forest validation confusion matrix heatmap.
+results/class_counts.csv          | Step 1 | EuroSAT per-class image counts and percentages in CSV format.
+results/class_counts.md           | Step 1 | EuroSAT per-class image counts and percentages in Markdown format.
+results/resnet18_curves.png       | Step 4 | ResNet18 train vs. validation loss and accuracy curves (10 epochs).
+results/resnet18_log.csv          | Step 4 | Epoch-by-epoch ResNet18 train/val loss and accuracy log (seed 42).
+results/sample_images.png         | Step 1 | 4x5 grid of 20 randomly sampled EuroSAT images with labels.
+results/split_indices.json        | Step 2 | Fixed stratified 70/15/15 train/val/test image indices (seed 42).
+results/split_summary.md          | Step 2 | Per-class image counts across train, val, and test splits.
+src/__init__.py                   | Step 1 | Marks src/ as a Python package.
+src/baseline_rf.py                | Step 3 | Random Forest baseline script on flattened 32x32 RGB pixels.
+src/check_gpu.py                  | Step 1 | Prints PyTorch version, CUDA availability, and GPU device name.
+src/explore_data.py               | Step 1 | Downloads EuroSAT and generates sample_images.png and class_counts.
+src/make_split.py                 | Step 2 | Builds stratified 70/15/15 split indices and split_summary.md.
+src/seed.py                       | Step 1 | Helper to fix Python, NumPy, and PyTorch/cuDNN random seeds.
+src/train_resnet18.py             | Step 4 | Fine-tunes pretrained ResNet18 for 10 epochs (no augmentation).
+
+
+--------------------------------------------------------------------------------
+SECTION 3: LOG ENTRIES FROM NOW ON (APPEND-ONLY)
+--------------------------------------------------------------------------------
+(New entries appended after each completed step below.)
+
+[Step 5] Data Augmentation Comparison on ResNet18 (Seeds 42, 43, 44)
+- Date/Time:   2026-12-06 00:08:38 +0530 (completion timestamp of comparison outputs)
+               Script modified: 2026-12-05 22:29:20
+               Per-run outputs modified: 2026-12-05 23:45:58 to 2026-12-06 00:08:38
+- Commit Hash: not yet committed (working tree)
+- What was done:
+  Tested training-only data augmentation (RandomHorizontalFlip,
+  RandomVerticalFlip, RandomRotate90, ColorJitter(brightness=0.1, contrast=0.1))
+  against no augmentation across 3 random seeds (42, 43, 44), keeping all other
+  settings identical and leaving the test set untouched.
+- Files created:
+  src/train_resnet18_aug.py,
+  results/augmentation_comparison.md,
+  results/augmentation_comparison_curves.png,
+  results/resnet18_noaug_seed42_log.csv, results/resnet18_noaug_seed42_curves.png,
+  results/resnet18_noaug_seed43_log.csv, results/resnet18_noaug_seed43_curves.png,
+  results/resnet18_noaug_seed44_log.csv, results/resnet18_noaug_seed44_curves.png,
+  results/resnet18_aug_seed42_log.csv, results/resnet18_aug_seed42_curves.png,
+  results/resnet18_aug_seed43_log.csv, results/resnet18_aug_seed43_curves.png,
+  results/resnet18_aug_seed44_log.csv, results/resnet18_aug_seed44_curves.png,
+  models/resnet18_noaug_seed42_best.pt, models/resnet18_noaug_seed43_best.pt,
+  models/resnet18_noaug_seed44_best.pt, models/resnet18_aug_seed42_best.pt,
+  models/resnet18_aug_seed43_best.pt, models/resnet18_aug_seed44_best.pt
+  (all .pt files git-ignored)
+- Exact command:
+  python src/train_resnet18_aug.py
+- Settings:
+  - Seeds: 42, 43, 44
+  - Split: train (18,900) / val (4,050) from results/split_indices.json (test unused)
+  - Model: torchvision.models.resnet18(weights=ResNet18_Weights.DEFAULT), 10-class fc head
+  - Input: 64x64 RGB, ImageNet Normalize; aug version adds train-only flips, 90-deg rotations, ColorJitter(0.1, 0.1)
+  - Epochs: 10 | Batch Size: 64 | Optimizer: AdamW | LR: 1e-3 | Loss: CrossEntropyLoss
+- Results (from results/augmentation_comparison.md and per-seed CSV logs):
+  - No Augmentation (3 seeds):
+    * Mean Best Val Acc: 94.51% | Range: 93.90% - 95.48% (spread 1.58%)
+    * Mean Final-Epoch Train/Val Gap: +5.73 pp
+    * Per-seed best val acc: seed42 95.48% (Ep 9), seed43 94.15% (Ep 3), seed44 93.90% (Ep 6)
+  - With Augmentation (3 seeds):
+    * Mean Best Val Acc: 95.56% | Range: 95.19% - 95.75% (spread 0.57%)
+    * Mean Final-Epoch Train/Val Gap: +1.43 pp
+    * Per-seed best val acc: seed42 95.75% (Ep 9), seed43 95.73% (Ep 6), seed44 95.19% (Ep 5)
+- What was learned:
+  Adding simple satellite-safe augmentations improved mean best validation
+  accuracy (+1.05 pp: 94.51% -> 95.56%), cut cross-seed spread roughly in third
+  (1.58% -> 0.57%), and shrank the final-epoch train/val overfitting gap from
+  +5.73 pp down to +1.43 pp. Notice validation curves still bounce across epochs
+  at a fixed lr=1e-3 without a learning-rate schedule.
