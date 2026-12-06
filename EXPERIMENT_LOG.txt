@@ -205,3 +205,56 @@ SECTION 3: LOG ENTRIES FROM NOW ON (APPEND-ONLY)
   (1.58% -> 0.57%), and shrank the final-epoch train/val overfitting gap from
   +5.73 pp down to +1.43 pp. Notice validation curves still bounce across epochs
   at a fixed lr=1e-3 without a learning-rate schedule.
+
+[Step 6] Final One-Time Test Set Evaluation (4,050 Held-Out Images)
+- Date/Time:   2026-12-06 13:15:19 +0530 (completion timestamp of test outputs)
+               Script modified: 2026-12-06 13:00:57
+               Outputs modified: 2026-12-06 13:15:17 - 13:15:19
+- Commit Hash: not yet committed (working tree)
+- What was done:
+  Evaluated all 6 saved ResNet18 best checkpoints (3 no-aug, 3 aug across seeds
+  42, 43, 44) and re-ran the Random Forest baseline (seed 42, 32x32 pixels)
+  once each on the held-out 4,050-image test split from results/split_indices.json.
+  Generated 95% confidence intervals, per-class precision/recall, confusion
+  matrix, top 5 confused pairs, and a 16-image misclassification grid.
+- Files created:
+  src/evaluate_test.py,
+  results/test_results.md,
+  results/test_resnet18_aug_seed42_confusion.png,
+  results/test_misclassified_16.png
+- Exact command:
+  python src/evaluate_test.py
+- Settings:
+  - Seed: 42 (and evaluated checkpoints from training seeds 42, 43, 44)
+  - Split: test (4,050 images) from results/split_indices.json (RF trained on train 18,900)
+  - ResNet18 eval input: 64x64 RGB, ToTensor + ImageNet Normalize (no augmentation), batch size 64
+  - Random Forest: RandomForestClassifier(n_estimators=200, random_state=42, n_jobs=-1) on 32x32 RGB flattened
+  - 95% CI formula: acc +/- 1.96 * sqrt(acc * (1 - acc) / 4050)
+- Results (from results/test_results.md):
+  - Random Forest (seed 42): 68.49% (95% CI [67.06%, 69.92%], 1276 errors / 4050)
+  - ResNet18 No Augmentation:
+    * seed 42: 94.59% (CI [93.90%, 95.29%], 219 errors)
+    * seed 43: 94.32% (CI [93.61%, 95.03%], 230 errors)
+    * seed 44: 94.05% (CI [93.32%, 94.78%], 241 errors)
+    * Mean: 94.32% (CI [93.61%, 95.03%]) | Range: 94.05% - 94.59% (spread 0.54%)
+  - ResNet18 With Augmentation:
+    * seed 42: 96.54% (CI [95.98%, 97.11%], 140 errors)
+    * seed 43: 96.17% (CI [95.58%, 96.76%], 155 errors)
+    * seed 44: 95.65% (CI [95.03%, 96.28%], 176 errors)
+    * Mean: 96.12% (CI [95.53%, 96.72%]) | Range: 95.65% - 96.54% (spread 0.89%)
+  - Augmented Seed 42 Per-Class Test Metrics:
+    * Macro Precision: 0.9651 | Macro Recall: 0.9641
+    * Highest recall: Highway (0.9920), Forest (0.9911), SeaLake (0.9867)
+    * Lowest recall: PermanentCrop (0.9253), River (0.9413), Pasture (0.9467)
+  - Top 5 Confused Class Pairs (Aug Seed 42):
+    1. River -> Highway (15)
+    2. PermanentCrop -> HerbaceousVegetation (13)
+    3. HerbaceousVegetation -> PermanentCrop (12)
+    4. PermanentCrop -> AnnualCrop (11)
+    5. AnnualCrop -> PermanentCrop (9)
+- What was learned:
+  The augmentation improvement observed on validation held cleanly on the
+  held-out test set (+1.80 pp mean gain: 96.12% vs 94.32%, non-overlapping 95%
+  CIs), and ResNet18 outperformed Random Forest by +27.63 pp (mean 96.12% vs
+  68.49%). Remaining errors are mostly visually similar pairs (River vs Highway
+  ribbons, and crop/vegetation textures).
