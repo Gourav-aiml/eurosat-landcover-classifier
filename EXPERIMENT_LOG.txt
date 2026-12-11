@@ -258,3 +258,64 @@ SECTION 3: LOG ENTRIES FROM NOW ON (APPEND-ONLY)
   CIs), and ResNet18 outperformed Random Forest by +27.63 pp (mean 96.12% vs
   68.49%). Remaining errors are mostly visually similar pairs (River vs Highway
   ribbons, and crop/vegetation textures).
+
+[Step 7] Label-Efficiency Study (1%, 5%, 10%, 25%, 100% of Training Split)
+- Date/Time:   2026-12-09 21:50:11 +0530 (completion timestamp of summary outputs)
+               Script modified: 2026-12-09 21:05:22
+               Subset indices modified: 2026-12-09 21:10:45
+               1% runs + 5% pretrained seed 42 completed: 2026-12-06 23:39:50 to 2026-12-07 00:26:29
+               Remaining runs completed: 2026-12-09 21:05:28 to 2026-12-09 21:50:11
+- Commit Hash: not yet committed (working tree)
+- What was done:
+  Built stratified, strictly nested training subsets (1%, 5%, 10%, 25%, 100%)
+  from results/split_indices.json and evaluated three models across seeds 42, 43,
+  and 44: (a) ImageNet-pretrained ResNet18 + augmentation (reusing Step 5
+  checkpoints for 100%), (b) ResNet18 from scratch (weights=None) + augmentation,
+  and (c) Random Forest on flattened 32x32 RGB pixels. Best ResNet18 checkpoints
+  were chosen by validation accuracy only and evaluated once on the 4,050 test images.
+- Files created:
+  src/label_efficiency.py,
+  results/subset_indices.json,
+  results/label_efficiency_runs.csv,
+  results/label_efficiency.md,
+  results/label_efficiency_plot.png,
+  per-run logs results/le_*_log.csv (42 new log files; 100% pretrained reused
+  results/resnet18_aug_seed{42,43,44}_log.csv),
+  checkpoints models/le_*_best.pt (27 new git-ignored .pt files; 100% pretrained
+  reused models/resnet18_aug_seed{42,43,44}_best.pt)
+- Exact command:
+  python -u src/label_efficiency.py
+- Settings:
+  - Subset split seed: 42 | Training seeds: 42, 43, 44
+  - Nested training sizes: 1% (191), 5% (947), 10% (1,890), 25% (4,727), 100% (18,900)
+  - Val / Test sizes: 4,050 / 4,050 (from results/split_indices.json)
+  - ResNet18 epoch rule: max(10, ceil(600 / ceil(n_train / 64))) ->
+    200 (1%), 40 (5%), 20 (10%), 10 (25%), 10 (100%) epochs
+  - ResNet18 optimizer/loss: AdamW(lr=1e-3), CrossEntropyLoss, batch_size=64, Step 5 aug
+  - Random Forest: RandomForestClassifier(n_estimators=200, random_state=seed, n_jobs=-1) on 32x32 RGB
+- Results (from results/label_efficiency.md and results/label_efficiency_runs.csv):
+  - ResNet18 (Pretrained + Aug) Mean Test Acc (Min - Max):
+    *   1% (  191): 86.12% (85.93% - 86.27%) | Mean Best Val: 85.21%
+    *   5% (  947): 91.37% (90.72% - 91.83%) | Mean Best Val: 91.04%
+    *  10% ( 1890): 92.96% (92.64% - 93.14%) | Mean Best Val: 92.57%
+    *  25% ( 4727): 93.12% (92.49% - 93.88%) | Mean Best Val: 92.46%
+    * 100% (18900): 96.12% (95.65% - 96.54%) | Mean Best Val: 95.56% (reused Step 5)
+  - ResNet18 (From Scratch + Aug) Mean Test Acc (Min - Max):
+    *   1% (  191): 68.75% (66.99% - 70.49%) | Mean Best Val: 68.24%
+    *   5% (  947): 73.47% (72.72% - 74.35%) | Mean Best Val: 72.38%
+    *  10% ( 1890): 77.05% (76.59% - 77.48%) | Mean Best Val: 75.16%
+    *  25% ( 4727): 76.68% (75.53% - 77.51%) | Mean Best Val: 76.07%
+    * 100% (18900): 88.35% (87.04% - 89.95%) | Mean Best Val: 87.01%
+  - Random Forest (32x32 Pixels) Mean Test Acc (Min - Max):
+    *   1% (  191): 45.49% (45.28% - 45.80%) | Mean Val: 46.02%
+    *   5% (  947): 57.90% (57.51% - 58.12%) | Mean Val: 56.90%
+    *  10% ( 1890): 60.87% (60.77% - 60.99%) | Mean Val: 59.82%
+    *  25% ( 4727): 64.51% (64.25% - 64.81%) | Mean Val: 63.90%
+    * 100% (18900): 68.54% (68.32% - 68.86%) | Mean Val: 67.95%
+- What was learned:
+  Pretraining delivers massive label efficiency when labeled data is scarce:
+  with just 1% of training data (191 images), Pretrained ResNet18 (86.12%)
+  nearly matches Scratch ResNet18 trained on 100% of the data (88.35%), and
+  at 5% (947 images) it reaches 91.37%—surpassing 100% Scratch ResNet18 with
+  20x fewer labeled examples. Random Forest plateaus around 68.54% even with
+  all 18,900 training images.

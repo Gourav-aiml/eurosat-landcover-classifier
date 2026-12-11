@@ -1,0 +1,2 @@
+fraction,n_train,seed,val_acc,test_acc
+1%,191,42,0.4649382716049383,0.4580246913580247
